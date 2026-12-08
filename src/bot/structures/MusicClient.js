@@ -58,8 +58,17 @@ class MusicClient extends Client {
                 }
             },
             new Connectors.DiscordJS(this),
-            [lavalinkConfig]
+            [lavalinkConfig],
+            // Un solo intento por conexión: el bucle de reintentos de Shoukaku 4.3.0 tiene un bug
+            // (no limpia connectError), así que una conexión que entra al 2º intento o más tarde se
+            // trata como fallo y el nodo se borra para siempre. Los reintentos los hace el intervalo de abajo.
+            { reconnectTries: 1, reconnectInterval: 5 }
         );
+
+        // Shoukaku borra el nodo cuando se rinde; lo volvemos a añadir hasta que Lavalink responda.
+        setInterval(() => {
+            if (this.isReady() && this.kazagumo.shoukaku.nodes.size === 0) this.kazagumo.shoukaku.addNode(lavalinkConfig);
+        }, 10_000).unref();
 
         // Event listeners de Kazagumo
         this.kazagumo.shoukaku.on('ready', (name) => {
